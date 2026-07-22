@@ -13,6 +13,32 @@ run on macOS.
 |---|---|
 | `bootstrap.sh` | Idempotent provisioning — Python venv, service user, systemd unit, Caddy, ufw |
 | `verify.sh` | Checks the five acceptance criteria after provisioning |
+| `bootstrap-nginx.sh` | Same, for a host that **already runs nginx** — no Caddy, no ufw |
+| `verify-nginx.sh` | Acceptance checks for the nginx variant |
+
+### Which one do I run?
+
+On a **fresh, dedicated** droplet: `bootstrap.sh`.
+
+On a host **already serving other sites through nginx**: `bootstrap-nginx.sh`.
+Running `bootstrap.sh` there will install Caddy, which then cannot bind :80/:443
+because nginx holds them, and `ufw --force enable` will allow only 22/80/443 —
+firewalling off every other port the box was serving on. Both are hard to
+notice until something else goes down.
+
+The nginx variant binds **3004** rather than 3001, gets its cert from certbot
+rather than Caddy's ACME, and leaves ufw alone.
+
+> **Gotcha, applies to both:** `markitdown[all]` pulls onnxruntime/BLAS, which
+> call `mbind()` at startup. That syscall is in systemd's `@resources` set, so
+> `SystemCallFilter=~@resources` kills the process with SIGSYS (`status=31/SYS`)
+> in a restart loop that still reports `active` to a naive health check. Both
+> scripts re-allow `mbind` specifically and keep the rest of the set denied.
+
+> **Endpoint paths:** MCP is served at `/mcp/` **with** a trailing slash (`/mcp`
+> 307s to it, using an absolute `Location` built from the bind address — so a
+> reverse proxy needs `proxy_redirect` or clients get handed `127.0.0.1`).
+> `/sse` takes **no** trailing slash.
 
 ## Prerequisites
 
